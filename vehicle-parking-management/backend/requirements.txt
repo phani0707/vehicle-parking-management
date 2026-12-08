@@ -1,0 +1,49 @@
+# === Web Framework ===
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+python-multipart==0.0.20
+
+# === Database ===
+sqlalchemy==2.0.36
+alembic==1.14.1
+psycopg2-binary==2.9.10
+
+# === Validation & Settings ===
+pydantic[email]==2.10.4
+pydantic-settings==2.7.1
+
+# === Authentication ===
+python-jose[cryptography]==3.3.0
+bcrypt==4.2.1
+
+# === QR Code Generation ===
+qrcode[pil]==8.0
+
+# === HTTP Client ===
+httpx==0.28.1
+
+# === OpenTelemetry - Core ===
+opentelemetry-api==1.29.0
+opentelemetry-sdk==1.29.0
+
+# === OpenTelemetry - Instrumentation ===
+opentelemetry-instrumentation-fastapi==0.50b0
+opentelemetry-instrumentation-sqlalchemy==0.50b0
+opentelemetry-instrumentation-httpx==0.50b0
+opentelemetry-instrumentation-logging==0.50b0
+
+# === OpenTelemetry - Exporters ===
+opentelemetry-exporter-otlp==1.29.0
+opentelemetry-exporter-prometheus==0.50b0
+
+# === Prometheus Metrics ===
+prometheus-client==0.21.1
+
+# === Structured Logging ===
+python-json-logger==3.2.1
+
+# === Testing ===
+pytest==8.3.4
+pytest-asyncio==0.25.0
+pytest-cov==6.0.0
+httpx==0.28.1
