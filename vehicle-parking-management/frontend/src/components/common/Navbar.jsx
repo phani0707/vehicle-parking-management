@@ -16,14 +16,24 @@ export default function Navbar({ onToggleSidebar }) {
         >
           <FiMenu />
         </button>
-        <span className="navbar-brand">ParkOps — Vehicle Parking Management</span>
+        <div className="brand-lockup">
+          <span className="brand-mark" aria-hidden="true">
+            P
+          </span>
+          <div>
+            <span className="navbar-brand">ParkOps</span>
+            <span className="navbar-tagline">Vehicle Parking Management</span>
+          </div>
+        </div>
       </div>
 
       <div className="navbar-right">
         {user && (
           <div className="user-badge">
-            <FiUser aria-hidden="true" />
-            <span>{user.username}</span>
+            <span className="user-avatar" aria-hidden="true">
+              <FiUser />
+            </span>
+            <span className="user-name">{user.username}</span>
             <span className="role-pill">
               <FiShield aria-hidden="true" /> {user.role}
             </span>

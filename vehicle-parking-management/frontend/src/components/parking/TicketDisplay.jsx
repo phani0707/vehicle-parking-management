@@ -1,4 +1,5 @@
 import React from 'react';
+import { FiPrinter } from 'react-icons/fi';
 import { QRCodeSVG } from 'qrcode.react';
 import { FLOOR_LABELS } from '../../utils/constants';
 import { formatDateTime } from '../../utils/formatters';
@@ -17,8 +18,17 @@ export default function TicketDisplay({ ticket }) {
   return (
     <div className="card ticket-card" data-testid="parking-ticket">
       <div className="ticket-header">
-        <span className="ticket-tag">PARKING TICKET</span>
-        <strong className="mono-cell">{ticket.ticket_number}</strong>
+        <div>
+          <span className="ticket-tag">PARKING PASS</span>
+          <div className="ticket-number-lg mono-cell">{ticket.ticket_number}</div>
+        </div>
+        <button
+          type="button"
+          className="btn btn-secondary btn-sm no-print"
+          onClick={() => window.print()}
+        >
+          <FiPrinter /> Print
+        </button>
       </div>
 
       <div className="ticket-body">

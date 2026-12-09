@@ -11,6 +11,10 @@ def test_daily_report(client, auth_headers, sample_vehicle):
     )
     session_id = entry.json()["session"]["id"]
     client.post(f"/api/v1/parking/exit/{session_id}", headers=auth_headers)
+    client.post(
+        f"/api/v1/parking/exit/{session_id}/confirm-payment",
+        headers=auth_headers,
+    )
 
     today_str = datetime.now(timezone.utc).date().isoformat()
     resp = client.get(
@@ -54,6 +58,10 @@ def test_revenue_report(client, auth_headers, sample_vehicle):
     )
     session_id = entry.json()["session"]["id"]
     client.post(f"/api/v1/parking/exit/{session_id}", headers=auth_headers)
+    client.post(
+        f"/api/v1/parking/exit/{session_id}/confirm-payment",
+        headers=auth_headers,
+    )
 
     resp = client.get("/api/v1/reports/revenue", headers=auth_headers)
     assert resp.status_code == 200

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { FiActivity, FiCheckCircle, FiDollarSign, FiGrid, FiRefreshCw, FiTruck } from 'react-icons/fi';
 import { Link } from 'react-router-dom';
 import ErrorAlert from '../components/common/ErrorAlert';
 import LoadingSpinner from '../components/common/LoadingSpinner';
@@ -41,6 +42,16 @@ export default function DashboardPage() {
 
   if (loading) return <LoadingSpinner label="Loading parking dashboard..." />;
 
+  const overallPct = availability?.total_slots
+    ? (availability.total_occupied / availability.total_slots) * 100
+    : 0;
+  const carPct = availability?.total_car_slots
+    ? (availability.occupied_car_slots / availability.total_car_slots) * 100
+    : 0;
+  const bikePct = availability?.total_bike_slots
+    ? (availability.occupied_bike_slots / availability.total_bike_slots) * 100
+    : 0;
+
   return (
     <div className="page-container">
       <div className="page-header">
@@ -51,6 +62,13 @@ export default function DashboardPage() {
           </p>
         </div>
         <div className="page-actions">
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={fetchDashboard}
+          >
+            <FiRefreshCw /> Refresh
+          </button>
           <Link to="/entry" className="btn btn-primary">
             + Vehicle Entry
           </Link>
@@ -69,31 +87,41 @@ export default function DashboardPage() {
             value={`${availability.total_available} / ${availability.total_slots}`}
             subtitle={`${availability.total_occupied} currently occupied`}
             accent="blue"
+            icon={FiGrid}
+            progress={overallPct}
           />
           <StatsCard
             title="Floor 1 — Car Slots"
             value={`${availability.available_car_slots} / ${availability.total_car_slots}`}
             subtitle={`${availability.occupied_car_slots} occupied • ₹50/hr`}
             accent="green"
+            icon={FiTruck}
+            progress={carPct}
           />
           <StatsCard
             title="Floor 2 — Bike Slots"
             value={`${availability.available_bike_slots} / ${availability.total_bike_slots}`}
             subtitle={`${availability.occupied_bike_slots} occupied • ₹30/hr`}
             accent="purple"
+            icon={FiCheckCircle}
+            progress={bikePct}
           />
           <StatsCard
             title="Total Revenue"
             value={formatCurrency(revenue?.total_revenue ?? 0, revenue?.currency)}
             subtitle={`${revenue?.total_transactions ?? 0} completed transactions`}
             accent="amber"
+            icon={FiDollarSign}
           />
         </div>
       )}
 
       <div className="card">
         <div className="card-header row-between">
-          <h3>Active Parking Sessions ({activeSessions.length})</h3>
+          <div className="row-inline">
+            <FiActivity className="section-icon" aria-hidden="true" />
+            <h3>Active Parking Sessions ({activeSessions.length})</h3>
+          </div>
           <Link to="/history" className="text-link">
             View Full History →
           </Link>

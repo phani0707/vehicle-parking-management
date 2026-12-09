@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { FiLock, FiShield, FiUser } from 'react-icons/fi';
 import { useNavigate } from 'react-router-dom';
 import ErrorAlert from '../components/common/ErrorAlert';
 import { useAuth } from '../hooks/useAuth';
@@ -43,58 +44,84 @@ export default function LoginPage() {
 
   return (
     <div className="login-wrapper">
-      <form className="card login-card" onSubmit={handleSubmit} noValidate>
-        <div className="login-header">
-          <h1>ParkOps Admin</h1>
-          <p>Sign in to manage parking slots, entries, exits, and reports.</p>
+      <div className="login-container">
+        <div className="login-hero">
+          <span className="brand-mark brand-mark-lg" aria-hidden="true">
+            P
+          </span>
+          <h1>ParkOps Control Center</h1>
+          <p>
+            Real-time multi-floor parking operations, automated slot allocation,
+            QR ticketing, and INR billing.
+          </p>
+          <div className="login-feature-pills">
+            <span>Floor 1 • 100 Cars (₹50/hr)</span>
+            <span>Floor 2 • 500 Bikes (₹30/hr)</span>
+          </div>
         </div>
 
-        <ErrorAlert message={apiError} onDismiss={() => setApiError('')} />
+        <form className="card login-card" onSubmit={handleSubmit} noValidate>
+          <div className="login-header">
+            <div className="login-badge">
+              <FiShield aria-hidden="true" /> Admin Console
+            </div>
+            <h2>Welcome back</h2>
+            <p>Sign in with your administrator credentials to continue.</p>
+          </div>
 
-        <div className="form-group">
-          <label htmlFor="username">Username</label>
-          <input
-            id="username"
-            name="username"
-            type="text"
-            autoComplete="username"
-            value={form.username}
-            onChange={(e) => {
-              setForm((prev) => ({ ...prev, username: e.target.value }));
-              if (errors.username) setErrors((prev) => ({ ...prev, username: '' }));
-            }}
-            placeholder="admin"
+          <ErrorAlert message={apiError} onDismiss={() => setApiError('')} />
+
+          <div className="form-group">
+            <label htmlFor="username">Username</label>
+            <div className="input-with-icon">
+              <FiUser className="input-icon" aria-hidden="true" />
+              <input
+                id="username"
+                name="username"
+                type="text"
+                autoComplete="username"
+                value={form.username}
+                onChange={(e) => {
+                  setForm((prev) => ({ ...prev, username: e.target.value }));
+                  if (errors.username) setErrors((prev) => ({ ...prev, username: '' }));
+                }}
+                placeholder="admin"
+                disabled={submitting}
+              />
+            </div>
+            {errors.username && <span className="field-error">{errors.username}</span>}
+          </div>
+
+          <div className="form-group">
+            <label htmlFor="password">Password</label>
+            <div className="input-with-icon">
+              <FiLock className="input-icon" aria-hidden="true" />
+              <input
+                id="password"
+                name="password"
+                type="password"
+                autoComplete="current-password"
+                value={form.password}
+                onChange={(e) => {
+                  setForm((prev) => ({ ...prev, password: e.target.value }));
+                  if (errors.password) setErrors((prev) => ({ ...prev, password: '' }));
+                }}
+                placeholder="••••••••"
+                disabled={submitting}
+              />
+            </div>
+            {errors.password && <span className="field-error">{errors.password}</span>}
+          </div>
+
+          <button
+            type="submit"
+            className="btn btn-primary btn-full btn-lg"
             disabled={submitting}
-          />
-          {errors.username && <span className="field-error">{errors.username}</span>}
-        </div>
-
-        <div className="form-group">
-          <label htmlFor="password">Password</label>
-          <input
-            id="password"
-            name="password"
-            type="password"
-            autoComplete="current-password"
-            value={form.password}
-            onChange={(e) => {
-              setForm((prev) => ({ ...prev, password: e.target.value }));
-              if (errors.password) setErrors((prev) => ({ ...prev, password: '' }));
-            }}
-            placeholder="••••••••"
-            disabled={submitting}
-          />
-          {errors.password && <span className="field-error">{errors.password}</span>}
-        </div>
-
-        <button
-          type="submit"
-          className="btn btn-primary btn-full"
-          disabled={submitting}
-        >
-          {submitting ? 'Signing in...' : 'Sign In'}
-        </button>
-      </form>
+          >
+            {submitting ? 'Signing in...' : 'Sign In'}
+          </button>
+        </form>
+      </div>
     </div>
   );
 }

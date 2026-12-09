@@ -98,6 +98,13 @@ def test_end_to_end_parking_updates_prometheus_metrics(client, auth_headers):
     assert exit_resp.json()["fee_amount"] == 30.0
     assert exit_resp.json()["fee_currency"] == "INR"
 
+    confirm_resp = client.post(
+        f"/api/v1/parking/exit/{session_id}/confirm-payment",
+        headers=auth_headers,
+    )
+    assert confirm_resp.status_code == 200
+    assert confirm_resp.json()["payment_status"] == "paid"
+
     metrics_resp = client.get("/metrics")
     assert metrics_resp.status_code == 200
     body = metrics_resp.text

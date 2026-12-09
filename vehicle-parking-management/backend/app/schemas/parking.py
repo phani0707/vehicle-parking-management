@@ -37,6 +37,9 @@ class ParkingExitResponse(BaseModel):
     fee_amount: float
     fee_currency: str
     payment_status: str
+    payment_reference: Optional[str] = None
+    upi_uri: Optional[str] = None
+    upi_qr_data: Optional[str] = None
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -91,7 +94,35 @@ class ParkingSessionResponse(BaseModel):
     fee_currency: str
     status: str
     payment_status: str
+    payment_reference: Optional[str] = None
+    upi_qr_data: Optional[str] = None
     created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class UpiWebhookPayload(BaseModel):
+    """Signed webhook payload received from an external UPI payment gateway."""
+
+    event: str = Field(
+        ...,
+        pattern=r"^payment\.(captured|failed)$",
+        description="Gateway event: payment.captured or payment.failed",
+    )
+    payment_reference: str = Field(..., min_length=4, max_length=64)
+    amount: float = Field(..., gt=0)
+    currency: str = Field(default="INR", min_length=3, max_length=5)
+    gateway_txn_id: Optional[str] = Field(default=None, max_length=100)
+
+
+class PaymentStatusResponse(BaseModel):
+    """Payment confirmation state for a parking session."""
+
+    session_id: UUID
+    payment_reference: Optional[str]
+    payment_status: str
+    fee_amount: Optional[float]
+    fee_currency: str
 
     model_config = ConfigDict(from_attributes=True)
 

@@ -24,9 +24,10 @@ export default function Sidebar({ open, onClose }) {
   return (
     <aside className={`sidebar ${open ? 'sidebar-open' : ''}`}>
       <div className="sidebar-header">
-        <span className="sidebar-title">Navigation</span>
-        <span className="sidebar-subtitle">2 Floors • INR Rates</span>
+        <span className="sidebar-title">Operations</span>
+        <span className="sidebar-subtitle">Multi-Floor Facility</span>
       </div>
+
       <nav className="sidebar-nav" aria-label="Main navigation">
         {NAV_ITEMS.map(({ to, label, icon: Icon }) => (
           <NavLink
@@ -43,6 +44,18 @@ export default function Sidebar({ open, onClose }) {
           </NavLink>
         ))}
       </nav>
+
+      <div className="sidebar-footer">
+        <span className="sidebar-footer-title">Tariff & Capacity</span>
+        <div className="tariff-row">
+          <span>Floor 1 • Cars (100)</span>
+          <strong>₹50/hr</strong>
+        </div>
+        <div className="tariff-row">
+          <span>Floor 2 • Bikes (500)</span>
+          <strong>₹30/hr</strong>
+        </div>
+      </div>
     </aside>
   );
 }

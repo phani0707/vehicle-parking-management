@@ -152,6 +152,11 @@ The initial migration (`0001_initial_schema`) creates `users`, `vehicles`, `park
 | `TOTAL_CAR_SLOTS` | `100` | Floor 1 car capacity |
 | `TOTAL_BIKE_SLOTS` | `500` | Floor 2 bike capacity |
 | `FEE_CURRENCY` | `INR` | Currency code |
+| `UPI_MERCHANT_VPA` | `parkops@upi` | Merchant UPI VPA used for dynamic exit QR codes |
+| `UPI_MERCHANT_NAME` | `ParkOps Parking` | Payee display name in UPI deep links |
+| `UPI_PAYMENT_GATEWAY_URL` | *(empty)* | Optional external UPI gateway QR creation endpoint |
+| `UPI_PAYMENT_GATEWAY_API_KEY` | *(empty)* | Optional Bearer API key for external UPI gateway |
+| `PAYMENT_WEBHOOK_SECRET` | `change-me-...` | HMAC-SHA256 secret verifying `X-Webhook-Signature` |
 
 ### Frontend (`frontend/.env.example`)
 
@@ -223,7 +228,9 @@ npm run build
 | Vehicles | `PUT /api/v1/vehicles/{id}` | Update owner contact details | Bearer JWT |
 | Vehicles | `DELETE /api/v1/vehicles/{id}` | Delete vehicle | Bearer JWT |
 | Parking | `POST /api/v1/parking/entry` | Allocate slot + create session + QR ticket | Bearer JWT |
-| Parking | `POST /api/v1/parking/exit/{session_id}` | Complete session + calculate INR fee + free slot | Bearer JWT |
+| Parking | `POST /api/v1/parking/exit/{session_id}` | Complete session + calculate INR fee + generate UPI QR + free slot | Bearer JWT |
+| Parking | `POST /api/v1/parking/exit/{session_id}/confirm-payment` | Operator fallback to mark UPI payment as `paid` | Bearer JWT |
+| Payments | `POST /api/v1/payments/upi-webhook` | Gateway callback (`payment.captured` / `payment.failed`) | HMAC-SHA256 (`X-Webhook-Signature`) |
 | Parking | `GET /api/v1/parking/slots` | Car/bike/overall availability summary | Bearer JWT |
 | Parking | `GET /api/v1/parking/slots/all` | Filter slots by `slot_type`, `status`, `floor` | Bearer JWT |
 | Parking | `GET /api/v1/parking/sessions` | Paginated sessions (`status`, `vehicle_type`) | Bearer JWT |

@@ -21,9 +21,11 @@ from app.schemas.parking import (
     ParkingSessionResponse,
     ParkingSlotResponse,
     ParkingTicketResponse,
+    PaymentStatusResponse,
     SlotAvailabilitySummary,
 )
 from app.services.parking_service import ParkingService
+from app.services.payment_service import PaymentService
 from app.services.ticket_service import TicketService
 
 router = APIRouter(prefix="/parking", tags=["Parking"])
@@ -44,6 +46,8 @@ def _build_session_response(session: ParkingSession) -> ParkingSessionResponse:
         fee_currency=session.fee_currency,
         status=session.status,
         payment_status=session.payment_status,
+        payment_reference=session.payment_reference,
+        upi_qr_data=session.upi_qr_data,
         created_at=session.created_at,
     )
 
@@ -88,12 +92,21 @@ def vehicle_exit(
     db: Session = Depends(get_db),
     _: User = Depends(get_current_user),
 ) -> ParkingExitResponse:
-    """Process a vehicle exit, calculate parking fee, and release the slot."""
+    """Process a vehicle exit, calculate parking fee, generate UPI QR, and release slot."""
     session = ParkingService(db).process_exit(session_id)
     entry_utc = ParkingService._ensure_utc(session.entry_time)
     exit_utc = ParkingService._ensure_utc(session.exit_time)
     duration_hours = round(
         max((exit_utc - entry_utc).total_seconds() / 3600.0, 0.0), 2
+    )
+    upi_uri = (
+        PaymentService(db).build_upi_uri(
+            session.payment_reference,
+            float(session.fee_amount or 0.0),
+            session.fee_currency,
+        )
+        if session.payment_reference
+        else None
     )
     return ParkingExitResponse(
         session_id=session.id,
@@ -106,6 +119,26 @@ def vehicle_exit(
         fee_amount=session.fee_amount or 0.0,
         fee_currency=session.fee_currency,
         payment_status=session.payment_status,
+        payment_reference=session.payment_reference,
+        upi_uri=upi_uri,
+        upi_qr_data=session.upi_qr_data,
+    )
+
+
+@router.post("/exit/{session_id}/confirm-payment", response_model=PaymentStatusResponse)
+def confirm_exit_payment(
+    session_id: UUID,
+    db: Session = Depends(get_db),
+    _: User = Depends(get_current_user),
+) -> PaymentStatusResponse:
+    """Operator fallback to confirm UPI payment for a completed exit session."""
+    session = PaymentService(db).confirm_manual_payment(session_id)
+    return PaymentStatusResponse(
+        session_id=session.id,
+        payment_reference=session.payment_reference,
+        payment_status=session.payment_status,
+        fee_amount=session.fee_amount,
+        fee_currency=session.fee_currency,
     )
 
 

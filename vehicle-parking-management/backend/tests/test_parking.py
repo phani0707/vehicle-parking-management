@@ -58,7 +58,10 @@ def test_vehicle_exit(client, auth_headers, sample_vehicle):
     data = exit_resp.json()
     assert data["fee_amount"] == 50.0  # Minimum 1 hour for car = INR 50
     assert data["fee_currency"] == "INR"
-    assert data["payment_status"] == "paid"
+    assert data["payment_status"] == "pending"
+    assert data["payment_reference"].startswith("PKO-")
+    assert data["upi_uri"].startswith("upi://pay?")
+    assert len(data["upi_qr_data"]) > 20
 
 
 def test_vehicle_exit_already_completed(client, auth_headers, sample_vehicle):

@@ -37,6 +37,7 @@ from app.repositories.parking_slot_repository import ParkingSlotRepository
 from app.repositories.vehicle_repository import VehicleRepository
 from app.schemas.common import PaginatedResponse
 from app.schemas.parking import ParkingSessionResponse, SlotAvailabilitySummary
+from app.services.payment_service import PaymentService
 from app.services.ticket_service import TicketService
 
 logger = get_logger(__name__)
@@ -77,6 +78,8 @@ class ParkingService:
             fee_currency=session.fee_currency,
             status=session.status,
             payment_status=session.payment_status,
+            payment_reference=session.payment_reference,
+            upi_qr_data=session.upi_qr_data,
             created_at=session.created_at,
         )
 
@@ -163,7 +166,8 @@ class ParkingService:
             session.exit_time = exit_time
             session.fee_amount = fee
             session.status = "completed"
-            session.payment_status = "paid"
+            session.payment_status = "pending"
+            PaymentService(self.db).create_upi_payment_qr(session)
             updated_session = self.session_repo.update(session)
             self.slot_repo.update_status(session.slot, "available")
             DB_OPERATION_DURATION_SECONDS.labels(operation="parking_exit").observe(
@@ -171,9 +175,6 @@ class ParkingService:
             )
 
             VEHICLE_EXIT_TOTAL.labels(vehicle_type=vehicle_type).inc()
-            PARKING_FEE_TOTAL.labels(
-                vehicle_type=vehicle_type, currency=session.fee_currency
-            ).inc(fee)
             self.update_metrics_gauges()
 
             logger.info(

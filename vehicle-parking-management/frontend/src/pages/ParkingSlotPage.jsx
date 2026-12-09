@@ -78,27 +78,41 @@ export default function ParkingSlotPage() {
       )}
 
       <div className="card">
-        <div className="filter-bar">
-          <select
-            value={floor}
-            onChange={(e) => setFloor(e.target.value)}
-            aria-label="Filter by floor"
-          >
-            <option value="1">Floor 1 — Cars</option>
-            <option value="2">Floor 2 — Bikes</option>
-            <option value="">All Floors</option>
-          </select>
+        <div className="filter-bar row-between">
+          <div className="filter-controls">
+            <select
+              value={floor}
+              onChange={(e) => setFloor(e.target.value)}
+              aria-label="Filter by floor"
+            >
+              <option value="1">Floor 1 — Cars</option>
+              <option value="2">Floor 2 — Bikes</option>
+              <option value="">All Floors</option>
+            </select>
 
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            aria-label="Filter by status"
-          >
-            <option value="">All Statuses</option>
-            <option value="available">Available</option>
-            <option value="occupied">Occupied</option>
-            <option value="maintenance">Maintenance</option>
-          </select>
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              aria-label="Filter by status"
+            >
+              <option value="">All Statuses</option>
+              <option value="available">Available</option>
+              <option value="occupied">Occupied</option>
+              <option value="maintenance">Maintenance</option>
+            </select>
+          </div>
+
+          <div className="slot-legend" aria-label="Slot status legend">
+            <span className="legend-item">
+              <i className="legend-dot legend-available" /> Available
+            </span>
+            <span className="legend-item">
+              <i className="legend-dot legend-occupied" /> Occupied
+            </span>
+            <span className="legend-item">
+              <i className="legend-dot legend-maintenance" /> Maintenance
+            </span>
+          </div>
         </div>
 
         {loading ? <LoadingSpinner label="Loading slots..." /> : <SlotGrid slots={slots} />}

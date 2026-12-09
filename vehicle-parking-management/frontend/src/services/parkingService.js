@@ -26,6 +26,16 @@ export async function recordVehicleExit(sessionId) {
   return response.data;
 }
 
+export async function confirmUpiPayment(sessionId) {
+  const response = await api.post(`/api/v1/parking/exit/${sessionId}/confirm-payment`);
+  return response.data;
+}
+
+export async function getSession(sessionId) {
+  const response = await api.get(`/api/v1/parking/sessions/${sessionId}`);
+  return response.data;
+}
+
 export async function listSessions({
   page = 1,
   pageSize = 20,

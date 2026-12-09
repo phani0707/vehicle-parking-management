@@ -45,6 +45,20 @@ class ParkingSessionRepository:
             .first()
         )
 
+    def get_by_payment_reference(
+        self, payment_reference: str
+    ) -> Optional[ParkingSession]:
+        """Find a parking session by its UPI payment_reference."""
+        return (
+            self.db.query(ParkingSession)
+            .options(
+                joinedload(ParkingSession.vehicle),
+                joinedload(ParkingSession.slot),
+            )
+            .filter(ParkingSession.payment_reference == payment_reference)
+            .first()
+        )
+
     def create(self, session: ParkingSession) -> ParkingSession:
         """Insert a new parking session."""
         self.db.add(session)

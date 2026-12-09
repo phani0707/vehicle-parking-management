@@ -7,7 +7,7 @@ import * as parkingService from '../../src/services/parkingService';
 vi.mock('../../src/services/parkingService');
 
 describe('VehicleExitPage', () => {
-  it('processes vehicle exit and displays INR fee receipt', async () => {
+  it('processes vehicle exit, shows UPI QR, and confirms payment', async () => {
     parkingService.getActiveSessions
       .mockResolvedValueOnce([
         {
@@ -30,7 +30,18 @@ describe('VehicleExitPage', () => {
       duration_hours: 1.0,
       fee_amount: 50.0,
       fee_currency: 'INR',
+      payment_status: 'pending',
+      payment_reference: 'PKO-1234567890AB',
+      upi_uri: 'upi://pay?pa=parkops@upi&am=50.00&cu=INR',
+      upi_qr_data: 'ZmFrZV91cGlfcXI=',
+    });
+
+    parkingService.confirmUpiPayment.mockResolvedValue({
+      session_id: 'sess-1',
+      payment_reference: 'PKO-1234567890AB',
       payment_status: 'paid',
+      fee_amount: 50.0,
+      fee_currency: 'INR',
     });
 
     render(<VehicleExitPage />);
@@ -42,6 +53,11 @@ describe('VehicleExitPage', () => {
     const receipt = await screen.findByTestId('exit-receipt');
     expect(receipt).toHaveTextContent('C-001');
     expect(receipt).toHaveTextContent('50.00');
-    expect(receipt).toHaveTextContent('PAID');
+    expect(receipt).toHaveTextContent('PENDING');
+    expect(screen.getByTestId('upi-payment-qr')).toHaveTextContent(/Scan & Pay via UPI/i);
+
+    fireEvent.click(screen.getByRole('button', { name: /confirm upi payment/i }));
+
+    expect(await screen.findByText('PAID')).toBeInTheDocument();
   });
 });

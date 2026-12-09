@@ -9,7 +9,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import Optional
 
-from sqlalchemy import DateTime, Float, ForeignKey, String, Uuid
+from sqlalchemy import DateTime, Float, ForeignKey, String, Text, Uuid
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database.base import Base
@@ -71,6 +71,18 @@ class ParkingSession(Base):
         nullable=False,
         default="pending",
         comment="Payment status: pending, paid, or failed",
+    )
+    payment_reference: Mapped[Optional[str]] = mapped_column(
+        String(64),
+        unique=True,
+        nullable=True,
+        index=True,
+        comment="Unique UPI transaction reference ID",
+    )
+    upi_qr_data: Mapped[Optional[str]] = mapped_column(
+        Text,
+        nullable=True,
+        comment="Base64-encoded UPI payment QR PNG image",
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),

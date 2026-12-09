@@ -82,6 +82,13 @@ class Settings(BaseSettings):
     total_bike_slots: int = 500
     fee_currency: str = "INR"
 
+    # --- UPI Payment & Gateway Webhook Configuration ---
+    upi_merchant_vpa: str = "parkops@upi"
+    upi_merchant_name: str = "ParkOps Parking"
+    upi_payment_gateway_url: str = ""
+    upi_payment_gateway_api_key: str = ""
+    payment_webhook_secret: str = "change-me-webhook-secret-in-production"
+
 
 @lru_cache()
 def get_settings() -> Settings:
