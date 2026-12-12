@@ -17,6 +17,7 @@ from app.observability.metrics import (
     REGISTERED_VEHICLES_TOTAL,
 )
 from app.observability.tracing import get_tracer
+from app.repositories.parking_session_repository import ParkingSessionRepository
 from app.repositories.vehicle_repository import VehicleRepository
 from app.schemas.common import PaginatedResponse
 from app.schemas.vehicle import VehicleCreate, VehicleResponse, VehicleUpdate
@@ -150,6 +151,17 @@ class VehicleService:
         """Delete a registered vehicle."""
         with tracer.start_as_current_span("vehicle.delete"):
             vehicle = self.get_vehicle(vehicle_id)
+            session_repo = ParkingSessionRepository(self.db)
+            if session_repo.get_active_by_vehicle(vehicle.id):
+                raise ConflictException(
+                    "Vehicle is currently parked. Process its exit before deleting it."
+                )
+            if session_repo.has_any_for_vehicle(vehicle.id):
+                # Deleting would also delete its sessions, i.e. fee and payment records.
+                raise ConflictException(
+                    "Vehicle has parking history and cannot be deleted; "
+                    "its sessions hold fee and payment records."
+                )
             v_type = vehicle.vehicle_type
             self.repo.delete(vehicle)
             self._sync_vehicle_metrics()

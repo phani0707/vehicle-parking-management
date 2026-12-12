@@ -36,7 +36,7 @@ class ParkingTicket(Base):
         unique=True,
         nullable=False,
         index=True,
-        comment="Human-readable ticket number, e.g. TKT-20261120-00042",
+        comment="Human-readable ticket number, e.g. TKT-20261120-3F2A9C1B7D4E",
     )
     qr_code_data: Mapped[str] = mapped_column(
         Text,

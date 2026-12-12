@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 from typing import List, Optional, Tuple
 from uuid import UUID
 
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
@@ -101,29 +102,48 @@ class ParkingService:
                     "Vehicle already has an active parking session."
                 )
 
-            slot = self.slot_repo.find_available(vehicle.vehicle_type)
-            if not slot:
-                PARKING_FEE_FAILED_TOTAL.labels(vehicle_type=vehicle.vehicle_type).inc()
-                raise SlotUnavailableException(vehicle.vehicle_type)
-
-            span.set_attribute("slot.number", slot.slot_number)
-            span.set_attribute("slot.floor", slot.floor)
-
+            # Everything below runs in one transaction: the slot is locked when it
+            # is picked, and slot status, session and ticket are committed together
+            # (or rolled back together), so a failure can never strand a slot.
             t0 = time.perf_counter()
-            self.slot_repo.update_status(slot, "occupied")
-            session = ParkingSession(
-                vehicle_id=vehicle.id,
-                slot_id=slot.id,
-                entry_time=datetime.now(timezone.utc),
-                fee_currency=self.settings.fee_currency,
-                status="active",
-                payment_status="pending",
-            )
-            created_session = self.session_repo.create(session)
-            ticket = self.ticket_service.generate_ticket(created_session, vehicle, slot)
+            try:
+                slot = self.slot_repo.find_available(vehicle.vehicle_type, lock=True)
+                if not slot:
+                    PARKING_FEE_FAILED_TOTAL.labels(
+                        vehicle_type=vehicle.vehicle_type
+                    ).inc()
+                    raise SlotUnavailableException(vehicle.vehicle_type)
+
+                span.set_attribute("slot.number", slot.slot_number)
+                span.set_attribute("slot.floor", slot.floor)
+
+                slot.status = "occupied"
+                session = ParkingSession(
+                    vehicle_id=vehicle.id,
+                    slot_id=slot.id,
+                    entry_time=datetime.now(timezone.utc),
+                    fee_currency=self.settings.fee_currency,
+                    status="active",
+                    payment_status="pending",
+                )
+                self.db.add(session)
+                self.db.flush()  # assigns session.id, needed for the ticket
+                ticket = self.ticket_service.generate_ticket(session, vehicle, slot)
+                self.db.commit()
+            except IntegrityError as exc:
+                # The unique "one active session per vehicle" index caught a
+                # concurrent entry for the same vehicle.
+                self.db.rollback()
+                raise ParkingSessionException(
+                    "Vehicle already has an active parking session."
+                ) from exc
+            except Exception:
+                self.db.rollback()
+                raise
             DB_OPERATION_DURATION_SECONDS.labels(operation="parking_entry").observe(
                 time.perf_counter() - t0
             )
+            created_session = session
 
             # Refresh relationships for response serialization
             loaded_session = self.session_repo.get_by_id(created_session.id) or created_session
@@ -144,32 +164,44 @@ class ParkingService:
     def process_exit(self, session_id: UUID) -> ParkingSession:
         """Complete a parking session, calculate fee, and free the parking slot."""
         with tracer.start_as_current_span("parking.exit") as span:
-            session = self.session_repo.get_by_id(session_id)
-            if not session:
-                raise NotFoundException("Parking session", str(session_id))
-
-            if session.status != "active":
-                raise ParkingSessionException("Parking session is already completed.")
-
-            vehicle_type = session.vehicle.vehicle_type
-            span.set_attribute("vehicle.type", vehicle_type)
-            span.set_attribute("slot.number", session.slot.slot_number)
-
-            exit_time = datetime.now(timezone.utc)
-            try:
-                fee = self._calculate_fee(session.entry_time, exit_time, vehicle_type)
-            except Exception:
-                PARKING_FEE_FAILED_TOTAL.labels(vehicle_type=vehicle_type).inc()
-                raise
-
+            # Lock the session row so two concurrent exits cannot both bill it;
+            # session completion and slot release are committed together.
             t0 = time.perf_counter()
-            session.exit_time = exit_time
-            session.fee_amount = fee
-            session.status = "completed"
-            session.payment_status = "pending"
-            PaymentService(self.db).create_upi_payment_qr(session)
-            updated_session = self.session_repo.update(session)
-            self.slot_repo.update_status(session.slot, "available")
+            try:
+                session = self.session_repo.get_by_id(session_id, lock=True)
+                if not session:
+                    raise NotFoundException("Parking session", str(session_id))
+
+                if session.status != "active":
+                    raise ParkingSessionException(
+                        "Parking session is already completed."
+                    )
+
+                vehicle_type = session.vehicle.vehicle_type
+                span.set_attribute("vehicle.type", vehicle_type)
+                span.set_attribute("slot.number", session.slot.slot_number)
+
+                exit_time = datetime.now(timezone.utc)
+                try:
+                    fee = self._calculate_fee(
+                        session.entry_time, exit_time, vehicle_type
+                    )
+                except Exception:
+                    PARKING_FEE_FAILED_TOTAL.labels(vehicle_type=vehicle_type).inc()
+                    raise
+
+                session.exit_time = exit_time
+                session.fee_amount = fee
+                session.status = "completed"
+                session.payment_status = "pending"
+                PaymentService(self.db).create_upi_payment_qr(session)
+                session.slot.status = "available"
+                self.db.commit()
+            except Exception:
+                self.db.rollback()
+                raise
+            self.db.refresh(session)
+            updated_session = session
             DB_OPERATION_DURATION_SECONDS.labels(operation="parking_exit").observe(
                 time.perf_counter() - t0
             )

@@ -21,9 +21,15 @@ class ParkingSessionRepository:
     def __init__(self, db: Session) -> None:
         self.db = db
 
-    def get_by_id(self, session_id: UUID) -> Optional[ParkingSession]:
-        """Find a parking session by UUID with vehicle, slot, and ticket loaded."""
-        return (
+    def get_by_id(
+        self, session_id: UUID, lock: bool = False
+    ) -> Optional[ParkingSession]:
+        """Find a parking session by UUID with vehicle, slot, and ticket loaded.
+
+        With ``lock=True`` the session row is locked (``FOR UPDATE``) until the
+        caller's transaction ends, so two concurrent exits cannot both process it.
+        """
+        query = (
             self.db.query(ParkingSession)
             .options(
                 joinedload(ParkingSession.vehicle),
@@ -31,7 +37,18 @@ class ParkingSessionRepository:
                 joinedload(ParkingSession.ticket),
             )
             .filter(ParkingSession.id == session_id)
+        )
+        if lock:
+            query = query.with_for_update(of=ParkingSession)
+        return query.first()
+
+    def has_any_for_vehicle(self, vehicle_id: UUID) -> bool:
+        """Return True if the vehicle has any parking session (active or completed)."""
+        return (
+            self.db.query(ParkingSession.id)
+            .filter(ParkingSession.vehicle_id == vehicle_id)
             .first()
+            is not None
         )
 
     def get_active_by_vehicle(self, vehicle_id: UUID) -> Optional[ParkingSession]:
@@ -250,11 +267,10 @@ class ParkingSessionRepository:
             "pending_count": pending_count,
         }
 
-    def create_ticket(self, ticket: ParkingTicket) -> ParkingTicket:
-        """Persist a new parking ticket."""
+    def add_ticket(self, ticket: ParkingTicket) -> ParkingTicket:
+        """Stage a new parking ticket in the current transaction (caller commits)."""
         self.db.add(ticket)
-        self.db.commit()
-        self.db.refresh(ticket)
+        self.db.flush()
         return ticket
 
     def get_ticket_by_session(self, session_id: UUID) -> Optional[ParkingTicket]:
@@ -264,7 +280,3 @@ class ParkingSessionRepository:
             .filter(ParkingTicket.session_id == session_id)
             .first()
         )
-
-    def get_ticket_count(self) -> int:
-        """Return total number of issued parking tickets."""
-        return self.db.query(func.count(ParkingTicket.id)).scalar() or 0

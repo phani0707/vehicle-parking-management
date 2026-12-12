@@ -7,7 +7,7 @@ from uuid import UUID
 
 from sqlalchemy.orm import Session
 
-from app.core.config import get_settings
+from app.core.config import DEFAULT_ADMIN_PASSWORD, get_settings
 from app.core.exceptions import (
     ConflictException,
     ForbiddenException,
@@ -112,13 +112,22 @@ class AuthService:
         if self.user_repo.exists_any():
             return None
 
+        settings = self.settings
         default_user = User(
-            username="admin",
-            email="admin@parking.example",
-            hashed_password=hash_password("Admin@123456"),
+            username=settings.initial_admin_username,
+            email=settings.initial_admin_email,
+            hashed_password=hash_password(settings.initial_admin_password),
             role="superadmin",
             is_active=True,
         )
         created = self.user_repo.create(default_user)
-        logger.info("Seeded initial superadmin account", extra={"username": "admin"})
+        logger.info(
+            "Seeded initial superadmin account",
+            extra={"username": settings.initial_admin_username},
+        )
+        if settings.initial_admin_password == DEFAULT_ADMIN_PASSWORD:
+            logger.warning(
+                "Initial superadmin uses the development default password; "
+                "set INITIAL_ADMIN_PASSWORD or change it after first login."
+            )
         return created

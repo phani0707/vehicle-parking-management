@@ -3,10 +3,13 @@ import { toast } from 'react-toastify';
 import ErrorAlert from '../components/common/ErrorAlert';
 import LoadingSpinner from '../components/common/LoadingSpinner';
 import Pagination from '../components/common/Pagination';
+import TicketDisplay from '../components/parking/TicketDisplay';
 import VehicleForm from '../components/vehicles/VehicleForm';
 import VehicleTable from '../components/vehicles/VehicleTable';
 import { usePagination } from '../hooks/usePagination';
 import { recordPagePerformance } from '../observability/tracing';
+import { recordVehicleEntry } from '../services/parkingService';
+import { registerAndCheckIn } from '../utils/registerAndCheckIn';
 import {
   deleteVehicle,
   listVehicles,
@@ -18,6 +21,8 @@ import {
 export default function VehicleRegistrationPage() {
   const [vehicles, setVehicles] = useState([]);
   const [editingVehicle, setEditingVehicle] = useState(null);
+  const [checkedInTicket, setCheckedInTicket] = useState(null);
+  const [checkingInId, setCheckingInId] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [vehicleTypeFilter, setVehicleTypeFilter] = useState('');
   const [loading, setLoading] = useState(true);
@@ -61,10 +66,48 @@ export default function VehicleRegistrationPage() {
         toast.success('Vehicle registered successfully.');
       }
       await loadVehicles();
+      return true;
     } catch (err) {
       setError(err?.message || 'Could not save vehicle.');
+      return false;
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleRegisterAndCheckIn = async (payload) => {
+    setSubmitting(true);
+    setError('');
+    try {
+      const entryResult = await registerAndCheckIn(payload);
+      setCheckedInTicket(entryResult.ticket);
+      toast.success(
+        `Registered & checked into slot ${entryResult.session.slot_number}`
+      );
+      await loadVehicles();
+      return true;
+    } catch (err) {
+      setError(err?.message || 'Could not register and check in vehicle.');
+      return false;
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleQuickCheckIn = async (vehicle) => {
+    if (checkingInId) return;
+    setCheckingInId(vehicle.id);
+    setError('');
+    try {
+      const entryResult = await recordVehicleEntry(vehicle.registration_number);
+      setCheckedInTicket(entryResult.ticket);
+      toast.success(
+        `Allocated slot ${entryResult.session.slot_number} for ${vehicle.registration_number}`
+      );
+    } catch (err) {
+      setError(err?.message || 'Could not check in vehicle.');
+    } finally {
+      setCheckingInId(null);
     }
   };
 
@@ -85,16 +128,33 @@ export default function VehicleRegistrationPage() {
         <div>
           <h1>Vehicle Registration</h1>
           <p className="page-subtitle">
-            Register cars and bikes or search existing customer records
+            Register cars and bikes, or register & check in immediately without switching tabs
           </p>
         </div>
       </div>
 
       <ErrorAlert message={error} onDismiss={() => setError('')} />
 
+      {checkedInTicket && (
+        <div className="ticket-drawer">
+          <div className="row-between">
+            <h3>Active Check-In Ticket</h3>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => setCheckedInTicket(null)}
+            >
+              Dismiss Ticket
+            </button>
+          </div>
+          <TicketDisplay ticket={checkedInTicket} />
+        </div>
+      )}
+
       <VehicleForm
         initialVehicle={editingVehicle}
         onSubmit={handleSubmit}
+        onRegisterAndCheckIn={handleRegisterAndCheckIn}
         onCancel={() => setEditingVehicle(null)}
         submitting={submitting}
       />
@@ -134,6 +194,8 @@ export default function VehicleRegistrationPage() {
               vehicles={vehicles}
               onEdit={setEditingVehicle}
               onDelete={handleDelete}
+              onCheckIn={handleQuickCheckIn}
+              checkingInId={checkingInId}
             />
             <Pagination
               page={page}

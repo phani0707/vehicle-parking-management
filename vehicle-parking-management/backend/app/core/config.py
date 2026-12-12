@@ -9,8 +9,13 @@ overridden for production through environment variables or a .env file.
 from functools import lru_cache
 from typing import List
 
-from pydantic import field_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# Development-only defaults. Production startup is refused while any is in use.
+DEFAULT_JWT_SECRET = "change-me-to-a-random-secret-in-production"
+DEFAULT_WEBHOOK_SECRET = "change-me-webhook-secret-in-production"
+DEFAULT_ADMIN_PASSWORD = "Admin@123456"
 
 
 class Settings(BaseSettings):
@@ -44,7 +49,7 @@ class Settings(BaseSettings):
     db_pool_recycle: int = 1800
 
     # --- Authentication ---
-    jwt_secret_key: str = "change-me-to-a-random-secret-in-production"
+    jwt_secret_key: str = DEFAULT_JWT_SECRET
     jwt_algorithm: str = "HS256"
     jwt_expiration_minutes: int = 60
 
@@ -87,7 +92,38 @@ class Settings(BaseSettings):
     upi_merchant_name: str = "ParkOps Parking"
     upi_payment_gateway_url: str = ""
     upi_payment_gateway_api_key: str = ""
-    payment_webhook_secret: str = "change-me-webhook-secret-in-production"
+    payment_webhook_secret: str = DEFAULT_WEBHOOK_SECRET
+
+    # --- Initial superadmin (created on first start when no users exist) ---
+    initial_admin_username: str = "admin"
+    initial_admin_email: str = "admin@parking.example"
+    initial_admin_password: str = DEFAULT_ADMIN_PASSWORD
+
+    @property
+    def is_production(self) -> bool:
+        """True when APP_ENV names a production deployment."""
+        return self.app_env.strip().lower() in ("production", "prod")
+
+    @model_validator(mode="after")
+    def _reject_insecure_production_defaults(self) -> "Settings":
+        """Refuse to start in production with development secrets or credentials."""
+        if not self.is_production:
+            return self
+
+        problems = []
+        if self.jwt_secret_key == DEFAULT_JWT_SECRET or len(self.jwt_secret_key) < 32:
+            problems.append("JWT_SECRET_KEY must be set to a random value of 32+ characters")
+        if self.payment_webhook_secret == DEFAULT_WEBHOOK_SECRET:
+            problems.append("PAYMENT_WEBHOOK_SECRET must be set to the gateway's secret")
+        if self.initial_admin_password == DEFAULT_ADMIN_PASSWORD:
+            problems.append(
+                "INITIAL_ADMIN_PASSWORD must be set (used only if no users exist yet)"
+            )
+        if problems:
+            raise ValueError(
+                "Insecure configuration for APP_ENV=production: " + "; ".join(problems)
+            )
+        return self
 
 
 @lru_cache()

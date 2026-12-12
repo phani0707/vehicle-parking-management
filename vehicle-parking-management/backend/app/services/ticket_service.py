@@ -37,11 +37,17 @@ class TicketService:
         vehicle: Vehicle,
         slot: ParkingSlot,
     ) -> ParkingTicket:
-        """Create a ParkingTicket with a base64-encoded PNG QR code."""
+        """Stage a ParkingTicket with a base64-encoded PNG QR code.
+
+        The ticket is added to the current transaction but not committed; the
+        caller commits it together with the session and slot changes.
+
+        The ticket number is derived from the session's UUID rather than a
+        running count, so concurrent entries can never produce the same number.
+        """
         with tracer.start_as_current_span("ticket.generate") as span:
-            seq = self.session_repo.get_ticket_count() + 1
             date_part = datetime.now(timezone.utc).strftime("%Y%m%d")
-            ticket_number = f"TKT-{date_part}-{seq:05d}"
+            ticket_number = f"TKT-{date_part}-{session.id.hex[:12].upper()}"
 
             entry_iso = (
                 session.entry_time.isoformat()
@@ -69,7 +75,7 @@ class TicketService:
                 ticket_number=ticket_number,
                 qr_code_data=qr_base64,
             )
-            created = self.session_repo.create_ticket(ticket)
+            created = self.session_repo.add_ticket(ticket)
             span.set_attribute("ticket.number", ticket_number)
             logger.info(
                 "Generated parking ticket",

@@ -9,7 +9,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import Optional
 
-from sqlalchemy import DateTime, Float, ForeignKey, String, Text, Uuid
+from sqlalchemy import DateTime, Float, ForeignKey, Index, String, Text, Uuid, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database.base import Base
@@ -19,6 +19,17 @@ class ParkingSession(Base):
     """A parking visit: entry → exit → fee."""
 
     __tablename__ = "parking_sessions"
+    __table_args__ = (
+        # A vehicle may have at most one active session at a time. Enforced in the
+        # database so concurrent entries for the same vehicle cannot both succeed.
+        Index(
+            "uq_parking_sessions_active_vehicle",
+            "vehicle_id",
+            unique=True,
+            postgresql_where=text("status = 'active'"),
+            sqlite_where=text("status = 'active'"),
+        ),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(
         Uuid(as_uuid=True),

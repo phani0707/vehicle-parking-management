@@ -29,20 +29,26 @@ class ParkingSlotRepository:
             .first()
         )
 
-    def find_available(self, slot_type: str) -> Optional[ParkingSlot]:
+    def find_available(self, slot_type: str, lock: bool = False) -> Optional[ParkingSlot]:
         """Find the first available slot for a given vehicle type.
 
         Returns the slot with the lowest number to keep allocation predictable.
+        With ``lock=True`` the row is locked (``FOR UPDATE SKIP LOCKED``) until the
+        caller's transaction ends, so concurrent entries never receive the same
+        slot; rows already locked by another transaction are skipped. Databases
+        without row locking (SQLite) ignore the clause.
         """
-        return (
+        query = (
             self.db.query(ParkingSlot)
             .filter(
                 ParkingSlot.slot_type == slot_type,
                 ParkingSlot.status == "available",
             )
             .order_by(ParkingSlot.slot_number)
-            .first()
         )
+        if lock:
+            query = query.with_for_update(skip_locked=True)
+        return query.first()
 
     def count_available(self, slot_type: str) -> int:
         """Count available slots for a given type."""

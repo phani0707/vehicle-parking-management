@@ -11,7 +11,11 @@ const EMPTY_FORM = {
 
 export default function VehicleForm({
   initialVehicle = null,
+  initialRegistrationNumber = '',
+  title = null,
+  submitLabel = null,
   onSubmit,
+  onRegisterAndCheckIn = null,
   onCancel,
   submitting = false,
 }) {
@@ -29,10 +33,13 @@ export default function VehicleForm({
         owner_email: initialVehicle.owner_email || '',
       });
     } else {
-      setForm(EMPTY_FORM);
+      setForm({
+        ...EMPTY_FORM,
+        registration_number: initialRegistrationNumber || '',
+      });
     }
     setErrors({});
-  }, [initialVehicle]);
+  }, [initialVehicle, initialRegistrationNumber]);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -42,15 +49,14 @@ export default function VehicleForm({
     }
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  const buildValidatedPayload = () => {
     const validationErrors = validateVehicleForm(form);
     if (Object.keys(validationErrors).length > 0) {
       setErrors(validationErrors);
-      return;
+      return null;
     }
 
-    const payload = isEditing
+    return isEditing
       ? {
           owner_name: form.owner_name.trim(),
           owner_phone: form.owner_phone.trim(),
@@ -63,9 +69,27 @@ export default function VehicleForm({
           owner_phone: form.owner_phone.trim(),
           owner_email: form.owner_email.trim() || null,
         };
+  };
 
-    await onSubmit(payload);
-    if (!isEditing) {
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    const payload = buildValidatedPayload();
+    if (!payload) return;
+
+    // Handlers return false when saving failed; keep the operator's input then.
+    const succeeded = await onSubmit(payload);
+    if (!isEditing && succeeded !== false) {
+      setForm(EMPTY_FORM);
+    }
+  };
+
+  const handleRegisterAndCheckIn = async () => {
+    if (!onRegisterAndCheckIn) return;
+    const payload = buildValidatedPayload();
+    if (!payload) return;
+
+    const succeeded = await onRegisterAndCheckIn(payload);
+    if (succeeded !== false) {
       setForm(EMPTY_FORM);
     }
   };
@@ -73,7 +97,9 @@ export default function VehicleForm({
   return (
     <form className="card form-grid" onSubmit={handleSubmit} noValidate>
       <div className="card-header">
-        <h3>{isEditing ? 'Edit Vehicle Owner Details' : 'Register New Vehicle'}</h3>
+        <h3>
+          {title || (isEditing ? 'Edit Vehicle Owner Details' : 'Register New Vehicle')}
+        </h3>
       </div>
 
       <div className="form-row">
@@ -165,11 +191,21 @@ export default function VehicleForm({
         <button type="submit" className="btn btn-primary" disabled={submitting}>
           {submitting
             ? 'Saving...'
-            : isEditing
-            ? 'Update Vehicle'
-            : 'Register Vehicle'}
+            : submitLabel || (isEditing ? 'Update Vehicle' : 'Register Vehicle')}
         </button>
-        {isEditing && onCancel && (
+
+        {!isEditing && onRegisterAndCheckIn && (
+          <button
+            type="button"
+            className="btn btn-secondary"
+            disabled={submitting}
+            onClick={handleRegisterAndCheckIn}
+          >
+            Register & Check In
+          </button>
+        )}
+
+        {onCancel && (isEditing || initialRegistrationNumber) && (
           <button
             type="button"
             className="btn btn-secondary"

@@ -31,7 +31,8 @@ flowchart LR
 - **Floor 1**: 100 Car slots (`C-001` to `C-100`) — **₹50.00 / hour** (`INR`)
 - **Floor 2**: 500 Bike slots (`B-001` to `B-500`) — **₹30.00 / hour** (`INR`)
 - **Fee Calculation**: `ceil(duration_hours) × hourly_rate` with a **1-hour minimum** charge.
-- **Initial Admin Seed**: On startup, if the `users` table is empty, a default `superadmin` user (`admin` / `Admin@123456`) is created. Change the password or pre-seed via migrations in production.
+- **Initial Admin Seed**: On startup, if the `users` table is empty, a `superadmin` user is created from `INITIAL_ADMIN_USERNAME` / `INITIAL_ADMIN_EMAIL` / `INITIAL_ADMIN_PASSWORD` (development default: `admin` / `Admin@123456`).
+- **Production Guard**: With `APP_ENV=production`, the API refuses to start while `JWT_SECRET_KEY` (32+ chars), `PAYMENT_WEBHOOK_SECRET` or `INITIAL_ADMIN_PASSWORD` still hold their development defaults.
 
 ---
 

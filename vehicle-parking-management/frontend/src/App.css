@@ -872,6 +872,18 @@ select:focus {
   color: #991b1b;
 }
 
+.alert-info {
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: #1e40af;
+}
+
+.inline-register-box {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
 .alert-content {
   display: flex;
   align-items: center;

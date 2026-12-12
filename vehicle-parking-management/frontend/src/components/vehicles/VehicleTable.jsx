@@ -1,8 +1,14 @@
 import React from 'react';
-import { FiEdit2, FiTrash2 } from 'react-icons/fi';
+import { FiEdit2, FiLogIn, FiTrash2 } from 'react-icons/fi';
 import { formatDateTime } from '../../utils/formatters';
 
-export default function VehicleTable({ vehicles, onEdit, onDelete }) {
+export default function VehicleTable({
+  vehicles,
+  onEdit,
+  onDelete,
+  onCheckIn = null,
+  checkingInId = null,
+}) {
   if (!vehicles || vehicles.length === 0) {
     return (
       <div className="empty-state">
@@ -39,6 +45,17 @@ export default function VehicleTable({ vehicles, onEdit, onDelete }) {
               <td>{vehicle.owner_email || '—'}</td>
               <td>{formatDateTime(vehicle.created_at)}</td>
               <td className="actions-cell">
+                {onCheckIn && (
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    onClick={() => onCheckIn(vehicle)}
+                    disabled={checkingInId !== null}
+                    aria-label={`Check In ${vehicle.registration_number}`}
+                  >
+                    <FiLogIn /> Check In
+                  </button>
+                )}
                 <button
                   type="button"
                   className="btn btn-secondary btn-sm"
